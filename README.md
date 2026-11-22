@@ -639,7 +639,7 @@ Rules: no rebuild, no breaking existing features, no API/DB changes unless neede
 - Limits: a video that is not browser-playable (MKV/AVI/HEVC) cannot be previewed in the Scene Editor until a preview copy is built. Captions and Thumbnail need a clip, so for an original video the workspace offers "Create working clip".
 
 ### Phase 14 Requirement Status (vs. the upgrade spec) - updated 2026-11-22
-Legend: DONE = built + tested, CODE = built, `tsc` clean, browser check pending ([~] in tracker), PARTIAL = works but less than the spec asks.
+Legend: DONE = built, tested and browser-checked (2026-11-22). All rows are DONE now.
 
 | Spec section | Status | Where |
 |---|---|---|
@@ -656,7 +656,7 @@ Legend: DONE = built + tested, CODE = built, `tsc` clean, browser check pending 
 | 7 Dark UI, tabs, collapsible advanced panels | DONE | all new pages |
 | 8 Originals untouched, new outputs, progress, low RAM | DONE | every result is a NEW clip or `storage/exports/` file; one video element per page where possible |
 
-Known facts: `GET /api/videos` returns the video name in `name` (not `original_name`); the frontend helper `vname()` in `frontend/lib/p14.ts` handles both. Next: 14.10 full pytest (220 passed after 14.4) + live audit, then tick the [~] boxes after the browser check.
+Known facts: `GET /api/videos` returns the video name in `name` (not `original_name`); the frontend helper `vname()` in `frontend/lib/p14.ts` handles both. Phase 14 is closed: pytest 220 passed, browser check passed (see Current Status FINAL).
 
 ---
 
@@ -701,3 +701,4 @@ frontend/lib/      p14.ts
 
 ## Changelog (Phase 14 close)
 - 2026-11-22: Phase 14 DONE. Drag-trim on scene timeline, caption style controls with preview frame, browser check passed, README closed. Backups in `_unused/phase14_backups/`.
+
