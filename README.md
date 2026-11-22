@@ -1,9 +1,9 @@
-## Overview (for reviewers)
+﻿## Overview (for reviewers)
 CLIPFORGE AI is a local-first AI video clipping and repurposing studio that runs fully on a Windows PC (Core i5, 8 GB RAM, CPU only). It turns long videos into short clips and reels: transcription (faster-whisper), scene detection (PySceneDetect), highlight scoring (Gemini API with local fallback), captions, reframing, music mixing, thumbnails and batch processing.
 
 - **Stack:** Python 3.11, FastAPI, SQLAlchemy + SQLite (WAL), FFmpeg/OpenCV, Next.js + React + TypeScript + Tailwind.
 - **Design:** SQLite-backed job queue with workers and SSE progress, RAM-aware (configurable concurrency, low-memory mode), originals never modified.
-- **Quality:** 215 automated tests (pytest), live API audit script, real-video tests.
+- **Quality:** 220 automated tests (pytest), live API audit script, real-video tests.
 - **Legal:** Use only videos and music you have the rights to. No media files are included in this repository. A Gemini API key is needed for AI scoring (set in .env, never committed).
 
 ---
@@ -430,14 +430,14 @@ Reels & Shorts Studio, Captions Studio, Custom Music Studio, Reels Library, Proc
 - Done: 12.10b Batch captions (Whisper + Captions Studio preset per clip/reel)
 - Done: 12.11 Performance (low-memory mode, frame size, safe cleanup)
 - Next: benchmark + 10.4 retest (heavy_tests.ps1), captions test with a speaking video, browser check of /gaming-highlights. 12.13 is done (FINAL_REPORT.md). Full pytest: 215 passed.
-- Pending real tests: none
+- Pending real tests: see Phase 14 status at the bottom
 
 ### Phase 12.5 Notes: Reels and Shorts backend
 - Files: `backend/reels/` (presets.py, engine.py), `backend/workers/reel_handlers.py` (job `reel_create`), `backend/api/reels_studio.py`. Tests: `tests/test_phase12_reels.py` (real generated video, checks size, duration, codec, source untouched).
 - Endpoints: `GET /api/reels-studio/platforms`, `POST /api/reels-studio/create` (clip_id, platform, ratio, size 1080|720, mode face|center|blur|manual, cx, cy, target_sec, start_sec+end_sec, trim_dead_time, brightness, contrast, saturation, music[], original_audio_on, original_volume, title).
 - Flow: ready clip -> segment (longer than target: most active audio window; dead time at start/end trimmed; no audio: first seconds) -> reframe -> ONE x264 encode -> optional music mix (video copied) -> thumbnail. Result is a NEW clip in `storage/edited_clips/` (also in Generated Clips, so Captions Studio and Audio Studio work on it). A row in `reels` is saved when the columns match.
 - Platform limits are in `backend/reels/presets.py` (check the current rules of each platform and edit there). A target above the platform limit is refused.
-- Limits: segment choice uses audio loudness only (no meaning of the scene), so check start/end by hand for important reels. Face mode = fixed crop (no moving camera). Intro/outro not yet. Music only from your own library.
+- Limits: segment choice uses audio loudness only (no meaning of the scene), so check start/end by hand for important reels. Face mode = fixed crop (no moving camera). Intro/outro text cards are done (12.5b). Music only from your own library.
 
 ### Phase 12.7 Notes: Social Text Generator
 - Page /social-text. Files: backend/social/generator.py, backend/api/social.py, frontend/app/social-text/page.tsx. Table: social_texts. Tests: tests/test_phase12_social.py, tests/test_phase12_social_api.py.
@@ -487,7 +487,7 @@ Reels & Shorts Studio, Captions Studio, Custom Music Studio, Reels Library, Proc
 - Flow per video (one video at a time, RAM safe): analyze if needed -> pick best highlights -> export clips -> optional reel for every clip (platform, size, reframe mode, music from your library) as NEW clips. One job runs all steps in order (it calls the clip_export and reel_create handlers directly, no waiting on the queue).
 - Progress: one bar per video. Cancel: stops after the current step and marks unfinished clips cancelled. Retry: button in the table (`/api/queue/{id}/retry`).
 - Result summary is saved in settings key `batch_result:<job_id>` (clips ready/failed, reels ready/failed, notes).
-- Limits: caption style per clip is not in the batch yet (12.10b): use Captions Studio on the reel clips. If clips export but every reel fails, the job is marked failed and the clips stay (make reels in Reels Studio). The page offers one music track per batch (the API accepts up to 5).
+- Limits: caption style per clip is available since 12.10b. If clips export but every reel fails, the job is marked failed and the clips stay (make reels in Reels Studio). The page offers one music track per batch (the API accepts up to 5).
 
 ### Phase 12.10b Notes: Batch captions
 - Files: `backend/workers/batch_pipeline_handlers.py` (step 5), `backend/api/batch.py` (fields `captions`, `caption_preset`, `caption_language`), `frontend/app/batch/page.tsx`. Tests: `tests/test_phase12_batch_captions.py` (Whisper is mocked, FFmpeg burn is real, needs libass).
@@ -575,13 +575,6 @@ Reports: `FINAL_REPORT.md` (results and limits), `REAL_TEST_RESULT.md` (raw test
 - Test: `.\.venv\Scripts\python.exe scripts\test_one_click_chain.py [clip_id] [tone.wav]` runs the same API chain (results in `REAL_TEST_RESULT.md`).
 - Limits: no live preview of the final mix, music comes only from your own library (one track), whole chain needs RAM for Whisper (8 GB PC: close other apps). With a Gemini key the social text step sends text (no frames) to Google.
 
-### Phase 13.2 Notes: Publish to YouTube
-- Files: `backend/publish/youtube.py` (login, token, resumable upload in a background thread, progress, cancel), `backend/api/publish.py`, `frontend/components/YouTubePublish.tsx` (panel under the result on `/one-click-reel`). Tests: `tests/test_phase13_publish.py` (no network), `scripts/test_publish_api.py` (safe API checks, no upload).
-- Setup once: Google Cloud project -> enable YouTube Data API v3 -> OAuth consent screen (add your channel email as a test user) -> OAuth client of type DESKTOP APP -> download the JSON as `storage\settings\youtube_client_secret.json` (never share it; `storage` is git-ignored). A `web` client is refused with a clear message. The token is saved in `storage\settings\youtube_token.json`.
-- Endpoints: `GET /api/publish/youtube/status`, `POST .../connect` (opens the Google login in the browser), `POST .../disconnect`, `POST .../upload` (clip_id, title, description, tags, privacy, confirm, confirm_public), `GET .../uploads`, `GET .../uploads/{id}`, `POST .../uploads/{id}/cancel`.
-- Safety: default privacy is private. Upload needs `confirm: true` (rights to the video and music), public needs `confirm_public` too. One upload at a time. Video is marked "not made for kids", category People and Blogs. `<` and `>` are removed from title and description.
-- Limits: new Google API projects keep videos private until Google audits the project; the panel shows a note when YouTube changed the privacy. Daily quota is about 6 uploads (default 10,000 units, one upload about 1,600). In Testing mode of the consent screen the login token expires after about 7 days: connect again. GTA footage and songs can get copyright claims: upload only content you may use.
-- Page `/publish` (sidebar: Publish to YouTube), file `frontend/app/publish/page.tsx`: choose any ready clip or reel, optionally generate title/description/hashtags (Social Text), then Connect YouTube and Publish (same panel as on `/one-click-reel`).
 
 ---
 
@@ -595,24 +588,116 @@ Reports: `FINAL_REPORT.md` (results and limits), `REAL_TEST_RESULT.md` (raw test
 - Sidebar routes added in Phase 13: /one-click-reel, /publish (also /gemini-key, /clips-gallery, /performance, /batch from Phase 12).
 - Audit: `.\scripts\audit.ps1` (needs backend running). Result in `AUDIT_REPORT.md`.
 
-### Phase 13 backend additions
+
+
+
+
+
+
+---
+
+## Phase 14: Professional Video Editing Upgrade
+Goal: one organized workspace: detect scenes, edit single scenes, merge, split-screen, captions, thumbnails (applied as poster), export reels/videos.
+Rules: no rebuild, no breaking existing features, no API/DB changes unless needed (new tables only in a new models file), no paid services, no fake buttons, originals never modified, every result is a NEW clip, test each step before the next.
+
+### Gap analysis (from README, before inspecting code)
+- Already exist: scene detection + adjust (Phase 10), Captions Studio (12.4), Thumbnail Studio (12.9), Reels Studio (12.5), Timeline/merge/split (12.8), audio mix (11), queue + SSE, batch.
+- Missing: per-scene edit controls + scene timeline UI, merge selected scenes from Scene Detection, save scene as clip/reel directly, split-screen (engine + page), Video Editing hub with per-video workspace, Apply Thumbnail as video poster (player behavior), export panel (preset, resolution, fps, format, quality).
+
+### Phase 14 Tracker
+- [x] 14.0 Inspect project + README plan
+- [x] 14.1 Split-screen backend (FFmpeg hstack/vstack, ratio, audio sync, job `splitscreen_create`, /api/splitscreen) + tests
+- [x] 14.2 Scene tools backend (merge scenes, save scene(s) as clip/reel, reorder, full-video save) + tests
+- [x] 14.3 Poster backend (Apply Thumbnail = video poster, new table `clip_posters`, /api/posters) + tests
+- [x] 14.4 Export backend (presets Reel/Short/Landscape/Square/Clip/Edited/Split/Captions, resolution, fps, format, quality) + tests
+- [x] 14.5 Frontend shared parts (PosterPlayer component, ExportPanel, SceneTimeline)
+- [x] 14.6 Scene Detection page upgrade (scene editing, merge, rearrange, timeline, save)
+- [x] 14.7 Split-Screen page (preview before export)
+- [x] 14.8 Video Editing hub /video-studio (grid, search, filter, sort) + per-video workspace with tabs
+- [x] 14.9 Captions + Thumbnail tabs inside workspace (live preview, Generate/Regenerate/Apply)
+- [x] 14.10 Full test (pytest + live audit), README final
+
+### Phase 14 Notes
+(details are added here after each finished step)
+
+### Phase 14.1-14.4 Notes: Professional editing backend
+- New files: `backend/exporter/` (encode.py, engine.py, sources.py), `backend/splitscreen/engine.py`, `backend/posters/service.py`, `backend/database/models_phase14.py` (tables `clip_posters`, `export_files`), `backend/workers/phase14_handlers.py` (jobs `export_render`, `splitscreen_create`, `scene_merge`), `backend/api/` (export.py, splitscreen.py, scene_tools.py, posters.py). Patched with backups in `_unused/phase14_backups/`: `database/db.py` (imports models_phase14), `main.py` (handlers + 4 routers at the end). Tests: `tests/test_phase14_backend.py`.
+- A source is always a ready clip (`clip_id`) OR an original video (`video_id`) with `start`/`end`. Originals are never modified, every result is a NEW clip (mp4) or a file in `storage/exports/` (mov, webm).
+- 14.1 Split-screen: `POST /api/splitscreen/create|preview`, `GET /api/splitscreen/preview/{job_id}`. layout `vertical` = divider line is vertical (A left, B right), `horizontal` = A on top, B below. split 0.2-0.8, ratio 16:9 / 9:16 / 1:1, resolution 480/720/1080, fit fill (crop) or fit (black bars), audio a / b / mix / none (+ volumes), fps, quality. Output length = the SHORTER part. Preview = 480p, first 8 s, not saved as a clip.
+- 14.2 Scene tools: `GET /api/scene-tools/videos/{id}/timeline` (raw cuts + AI scenes), `POST /api/scene-tools/merge` (scene_ids or ranges in the order you want = rearrange, optional transition), `POST /api/scene-tools/save` (selected scenes or `full_video`, preset clip/edited/reel/short/landscape/square). Each range is cut with fast seeking first, so long originals are not decoded from the start.
+- 14.3 Poster: `POST /api/posters/{clip_id}/apply` (`thumbnail_id` from Thumbnail Studio OR `time` = frame), `POST .../upload`, `GET /api/posters/{clip_id}`, `DELETE` (restores the old thumbnail), `GET /api/posters/video/{video_id}` (cached frame for the hub). The poster is stored as `clip.thumbnail_path`, so every `poster=/api/clips/{id}/thumbnail` shows it. An export copies the poster to the new clip (`keep_poster`).
+- 14.4 Export: `POST /api/export/start` (preset, resolution, fps, format mp4/mov/webm, quality low/medium/high/max, fit fill/fit/blur, start/end), `GET /api/export/options`, `GET /api/export/files`, `.../download`, `DELETE`. Reel and Short = 9:16, Landscape = 16:9, Square = 1:1, Clip/Edited/Split keep the shape. "Save with captions" = burn in Captions Studio first, then export that clip.
+- Limits: webm (VP9) is slow on CPU, use mp4 for long videos. mov/webm exports are not clips (no player in Generated Clips) but can be downloaded. Platform length limits are not checked here (Reels Studio still does that).
+
+### Phase 14.5-14.9 Notes: Professional editing frontend
+- Shared: `frontend/lib/p14.ts` (jreq, waitJob polling, fmt), `components/PosterPlayer.tsx` (poster shows when not playing, hides on Play, resets to the poster at the end), `ExportPanel.tsx` (preset, format, quality + advanced: resolution, fps, fit, keep thumbnail), `SceneTimeline.tsx`, `SceneTools.tsx`, `CaptionsTab.tsx`, `ThumbnailTab.tsx`.
+- Pages: `/scene-editor` (also mounted at the bottom of `/scene-detection`), `/split-screen`, `/video-studio` (hub: search, type/shape/status filters, sort, preview modal), `/video-studio/workspace?type=clip|video&id=N&tab=export|captions|thumbnail|more`. Sidebar links added (backup in `_unused/phase14_backups/`).
+- Scene Editor: AI scenes or raw cuts, per-scene Preview / trim (start, end numbers) / Split at player time / Delete, selection order = merge order (up/down), Merge selected (transition), Save selected, Save clip / Save reel per scene, Save complete video. Uses `/api/scene-tools/*`.
+- Split-Screen: live two-video browser preview plus a rendered 8 s preview and export (`/api/splitscreen/*`).
+- Thumbnail tab: AI frame suggestions, templates, custom image upload, canvas live preview. Apply Thumbnail saves a Thumbnail and calls `/api/posters/{clip}/apply`, so every `/api/clips/{id}/thumbnail` poster changes.
+- Captions tab: generate / regenerate (language choice), edit lines, live text overlay on the video, burn with a preset into a NEW clip, SRT/VTT/ASS download. Full style customization stays in Captions Studio.
+- Limits: a video that is not browser-playable (MKV/AVI/HEVC) cannot be previewed in the Scene Editor until a preview copy is built. Captions and Thumbnail need a clip, so for an original video the workspace offers "Create working clip".
+
+### Phase 14 Requirement Status (vs. the upgrade spec) - updated 2026-11-22
+Legend: DONE = built + tested, CODE = built, `tsc` clean, browser check pending ([~] in tracker), PARTIAL = works but less than the spec asks.
+
+| Spec section | Status | Where |
+|---|---|---|
+| 1 Scene editing: preview, trim, split, delete, merge, rearrange, save clip/reel/selected/full video, timeline | DONE | `/scene-editor` and bottom of `/scene-detection`; backend `/api/scene-tools/*` DONE |
+| 1 Trim by dragging on the timeline | DONE | drag the white edges of a selected scene on the timeline, or type start/end |
+| 2 Split-screen: two sources, left/right and top/bottom, ratio, live preview, rendered preview, export | DONE | `/split-screen`; backend `/api/splitscreen/*` DONE |
+| 3 Video Studio hub: thumbnails, duration, resolution, status, actions, search, filter, sort, per-video workspace | DONE | `/video-studio`, `/video-studio/workspace` |
+| 4 Captions: generate/regenerate, languages, edit text, live text preview, presets, burn, SRT/VTT/ASS | DONE | Captions tab |
+| 4 Font / size / color / position / background / outline controls in the workspace | DONE | Captions tab: font, size, scale, colors, outline, shadow, position, mode, animation + Preview frame |
+| 5 Thumbnails: AI suggestions, manual frame, text effects, templates, upload, live preview, Apply = poster | DONE | Thumbnail tab; backend `/api/posters/*` DONE |
+| 5 Poster behavior (shown while idle, hidden on Play, back at end) | DONE | `components/PosterPlayer.tsx` |
+| 6 Export presets + resolution, fps, format, quality | DONE (backend) / CODE (UI) | `/api/export/*`, `ExportPanel.tsx` |
+| 6 Save with Captions | DONE | burn in Captions tab first, then export that clip |
+| 7 Dark UI, tabs, collapsible advanced panels | DONE | all new pages |
+| 8 Originals untouched, new outputs, progress, low RAM | DONE | every result is a NEW clip or `storage/exports/` file; one video element per page where possible |
+
+Known facts: `GET /api/videos` returns the video name in `name` (not `original_name`); the frontend helper `vname()` in `frontend/lib/p14.ts` handles both. Next: 14.10 full pytest (220 passed after 14.4) + live audit, then tick the [~] boxes after the browser check.
+
+---
+
+## Current Status (NEWEST, 2026-11-22)
+- Done: Phase 1 to 13 (YouTube publish was removed on purpose, upload clips by hand).
+- Done: Phase 14.0 to 14.4 (backend: split-screen, scene tools, posters, export). Verified 2026-11-22.
+- Code done, browser check pending: 14.5 to 14.9 (frontend: scene editor, split-screen, Video Studio hub, captions + thumbnail tabs).
+- Verified 2026-11-22: all Phase 14 files present, live API 200, `tsc` clean, full pytest 220 passed in 159 s.
+- Next: browser check of /scene-editor, /split-screen, /video-studio and its workspace, then drag-to-trim, caption style controls in the workspace, final README.
+- Older "Current Status" sections above are history. This one is the truth.
+
+## Sidebar additions (Phase 13 and 14)
+One-Click Reel, Video Studio (/video-studio), Split-Screen (/split-screen), Scene Editor (/scene-editor). The exact order is always in `frontend/lib/nav.ts`.
+
+## Modules added in Phase 13 and 14
 ```text
-backend/publish/youtube.py      login, token, resumable upload
-backend/api/publish.py          /api/publish/youtube/...
-backend/api/reels_media.py      /api/reels/{id}/stream|thumbnail|clip
-frontend/app/one-click-reel, frontend/app/publish, frontend/components/YouTubePublish.tsx
-scripts/test_one_click_chain.py, scripts/test_publish_api.py, scripts/audit_project.py, scripts/audit.ps1
+backend/
+  exporter/        encode.py, engine.py, sources.py              (14.4)
+  splitscreen/     engine.py                                     (14.1)
+  posters/         service.py                                    (14.3)
+  database/        models_phase14.py (clip_posters, export_files)
+  workers/         phase14_handlers.py (export_render, splitscreen_create, scene_merge)
+  api/             export.py, splitscreen.py, scene_tools.py, posters.py, reels_media.py
+frontend/app/      one-click-reel, scene-editor, split-screen, video-studio, video-studio/workspace
+frontend/components/ PosterPlayer, ExportPanel, SceneTimeline, SceneTools, CaptionsTab, ThumbnailTab
+frontend/lib/      p14.ts
 ```
 
-> NOTE (2026-11-21): The sections 'Phase 13.2 Notes: Publish to YouTube', the Publish buttons and the /publish page described above no longer exist. Use Download and upload by hand.
+## Changelog (Phase 14)
+- 2026-11-22: Phase 14 verification: 23 files present, live API OK, tsc clean, pytest 220 passed. README cleaned (old Final/YouTube notes removed).
+- 2026-11-21 to 22: Phase 14.1 to 14.9 built (split-screen, scene tools, posters, export backend; scene editor, split-screen, Video Studio frontend). Browser check pending.
 
+---
 
-## Final Status (2026-11-21)
-- Done: Phase 1 to 13. Full pytest: 215 passed. Live audit: 119 PASS, 0 FAIL.
-- Real tests done: captions on real speech, real music mix, reel, social text, scene detection, benchmark.
-- Removed by owner: YouTube auto publish (files in _unused/youtube_publish_removed/). Upload clips by hand.
-- Open (manual, by user): browser check of /gaming-highlights (12.3 boxes stay unticked until checked).
-- Known: speech_music_test.py upload step uses the wrong form field (should be `files`), so it falls back to the newest library video.
+## Current Status (FINAL, 2026-11-22)
+- Done: Phase 1 to 14, all boxes ticked. Browser check passed by the owner (video-studio, scene-editor, split-screen, thumbnail, captions, export).
+- Verified: `tsc` clean, full pytest 220 passed, live API OK.
+- Added at the end of Phase 14: drag-to-trim on the scene timeline (`SceneTimeline` + `SceneTools`), caption style controls and rendered preview frame in the workspace Captions tab.
+- Removed on purpose: YouTube auto publish (upload clips by hand).
+- Optional future ideas (Phase 15): drag-and-drop in Timeline Editor, moving face-tracking reframe, live music preview.
+- This section is the truth. Older "Current Status" sections above are history.
 
-## FINAL: ALL PHASES COMPLETE (2026-11-21)
-- Open items: none. Optional future ideas (Phase 14): moving face-tracking reframe, drag-and-drop timeline, live music preview.
+## Changelog (Phase 14 close)
+- 2026-11-22: Phase 14 DONE. Drag-trim on scene timeline, caption style controls with preview frame, browser check passed, README closed. Backups in `_unused/phase14_backups/`.

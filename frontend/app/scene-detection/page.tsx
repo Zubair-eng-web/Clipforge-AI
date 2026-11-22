@@ -1,4 +1,5 @@
 "use client";
+import SceneTools from "@/components/SceneTools";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -478,6 +479,7 @@ export default function SceneDetectionPage() {
           </div>
         )}
       </details>
+      <SceneTools videoId={videoId} />
     </div>
   );
 }

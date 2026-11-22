@@ -158,3 +158,14 @@ def dashboard(db: Session = Depends(get_db)):
 
 from backend.api.reels_media import router as reels_media_router  # noqa: E402
 app.include_router(reels_media_router)
+
+# ---- Phase 14: professional editing backend ----
+import backend.workers.phase14_handlers  # noqa: F401,E402
+from backend.api.export import router as export_router  # noqa: E402
+from backend.api.posters import router as posters_router  # noqa: E402
+from backend.api.scene_tools import router as scene_tools_router  # noqa: E402
+from backend.api.splitscreen import router as splitscreen_router  # noqa: E402
+app.include_router(export_router)
+app.include_router(posters_router)
+app.include_router(scene_tools_router)
+app.include_router(splitscreen_router)
