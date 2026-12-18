@@ -12,6 +12,20 @@ CLIPFORGE AI is a local-first AI video clipping and repurposing studio that runs
 
 Local-first AI video clipping and repurposing studio. Runs fully on a Windows PC (Core i5, 8GB RAM, CPU only). No cloud deployment.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/assets/clipforge-preview-1.jpeg" alt="CLIPFORGE AI preview 1" width="32%">
+  <img src="docs/assets/clipforge-preview-2.jpeg" alt="CLIPFORGE AI preview 2" width="32%">
+  <img src="docs/assets/clipforge-preview-3.jpeg" alt="CLIPFORGE AI preview 3" width="32%">
+</p>
+
+## Demo Video
+
+[![CLIPFORGE AI demo](docs/assets/clipforge-preview-1.jpeg)](docs/assets/clipforge-demo.mp4)
+
+> The demo video is `docs/assets/clipforge-demo.mp4`. Click the preview image to open or download it.
+
 ## Tech Stack
 | Layer | Technology |
 |---|---|
