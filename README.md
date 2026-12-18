@@ -716,3 +716,5 @@ frontend/lib/      p14.ts
 ## Changelog (Phase 14 close)
 - 2026-11-22: Phase 14 DONE. Drag-trim on scene timeline, caption style controls with preview frame, browser check passed, README closed. Backups in `_unused/phase14_backups/`.
 
+
+
